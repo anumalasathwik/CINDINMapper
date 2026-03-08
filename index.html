@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RelayNet — Related Party Network Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#06080C; --bg2:#0C1018; --surface:#111620; --surface2:#181E2C; --surface3:#1E2638;
+  --border:#1E2638; --border2:#252D40; --border3:#2E3A52;
+  --amber:#F59E0B; --amber2:#FCD34D; --amber-dim:rgba(245,158,11,0.12); --amber-glow:rgba(245,158,11,0.25);
+  --blue:#3B82F6; --blue-dim:rgba(59,130,246,0.12);
+  --pink:#EC4899; --pink-dim:rgba(236,72,153,0.12);
+  --green:#10B981; --green-dim:rgba(16,185,129,0.1);
+  --red:#EF4444; --red-dim:rgba(239,68,68,0.1);
+  --purple:#8B5CF6; --purple-dim:rgba(139,92,246,0.1);
+  --cyan:#06B6D4;
+  --text:#E2E8F0; --text2:#94A3B8; --text3:#4A5568; --text4:#2D3748;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(59,130,246,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+.app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:56px;background:rgba(6,8,12,0.95);border-bottom:1px solid var(--border2);flex-shrink:0;backdrop-filter:blur(12px);gap:12px;}
+.logo{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.logo-mark svg{width:28px;height:28px;}
+.logo-text-group{display:flex;flex-direction:column;gap:1px;}
+.logo-name{font-size:16px;font-weight:800;letter-spacing:-0.5px;line-height:1;}
+.logo-name span{color:var(--amber);}
+.logo-tag{font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;}
+.header-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
+.header-nav::-webkit-scrollbar{display:none;}
+.nav-btn{padding:6px 12px;font-size:11px;font-weight:600;color:var(--text3);border:none;background:none;cursor:pointer;border-radius:8px;transition:all 0.18s;letter-spacing:0.3px;font-family:'Outfit',sans-serif;white-space:nowrap;}
+.nav-btn:hover{color:var(--text2);background:var(--surface2);}
+.nav-btn.active{color:var(--amber);background:var(--amber-dim);}
+.header-stats{display:flex;align-items:center;gap:14px;flex-shrink:0;}
+.hstat{display:flex;align-items:baseline;gap:5px;}
+.hstat-val{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--amber);}
+.hstat-lbl{font-size:9px;color:var(--text3);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:1px;}
+/* Mobile hamburger */
+.mobile-menu-btn{display:none;width:34px;height:34px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:var(--text2);flex-shrink:0;}
+
+/* LAYOUT */
+.content{flex:1;overflow:hidden;display:flex;}
+.tab-panel{display:none;flex:1;overflow:hidden;}
+.tab-panel.active{display:flex;}
+
+/* EXPLORE */
+.explore-layout{display:flex;flex:1;overflow:hidden;}
+.left-panel{width:360px;min-width:360px;background:var(--surface);border-right:1px solid var(--border2);display:flex;flex-direction:column;overflow:hidden;}
+/* Mobile panel toggle */
+.mobile-panel-toggle{display:none;position:absolute;bottom:80px;right:16px;z-index:200;width:44px;height:44px;background:var(--amber);border-radius:50%;border:none;cursor:pointer;font-size:18px;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(245,158,11,0.4);}
+.panel-section{padding:18px 20px;border-bottom:1px solid var(--border);}
+.section-head{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.section-head-dot{width:6px;height:6px;border-radius:50%;}
+.section-head-label{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);}
+
+/* Node Picker */
+.node-picker{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;margin-bottom:8px;}
+.picker-header{display:flex;align-items:center;padding:9px 14px;background:var(--surface3);border-bottom:1px solid var(--border);gap:8px;border-radius:10px 10px 0 0;}
+.picker-label{font-size:11px;font-weight:700;color:var(--text2);letter-spacing:0.5px;flex:1;}
+.type-switch{display:flex;background:var(--bg2);border-radius:6px;padding:2px;gap:2px;}
+.type-switch-btn{padding:4px 10px;font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;border:none;border-radius:4px;cursor:pointer;background:transparent;color:var(--text3);transition:all 0.15s;letter-spacing:1px;}
+.type-switch-btn.cin-active{background:var(--blue-dim);color:var(--blue);}
+.type-switch-btn.din-active{background:var(--pink-dim);color:var(--pink);}
+.picker-body{padding:12px;position:relative;}
+.search-field{width:100%;background:var(--bg2);border:1px solid var(--border3);border-radius:8px;padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);outline:none;transition:border-color 0.15s;}
+.search-field:focus{border-color:var(--amber);}
+.search-field::placeholder{color:var(--text4);}
+.autocomplete-list{position:fixed;background:var(--surface3);border:1px solid var(--border3);border-top:none;border-radius:0 0 8px 8px;overflow:hidden;z-index:9999;max-height:200px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.6);}
+.autocomplete-list.open{display:block;}
+.search-field.ac-open{border-radius:8px 8px 0 0;border-bottom-color:transparent;}
+.ac-item{padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--border);transition:background 0.12s;}
+.ac-item:last-child{border-bottom:none;}
+.ac-item:hover{background:var(--surface2);}
+.ac-id{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);}
+.ac-name{font-size:12px;font-weight:600;margin-top:2px;color:var(--text);}
+.ac-meta{font-size:10px;color:var(--text3);margin-top:1px;}
+.selected-badge{margin-top:8px;padding:8px 12px;border-radius:7px;display:none;gap:8px;align-items:center;}
+.selected-badge.show{display:flex;}
+.selected-badge.cin-sel{background:var(--blue-dim);border:1px solid rgba(59,130,246,0.25);}
+.selected-badge.din-sel{background:var(--pink-dim);border:1px solid rgba(236,72,153,0.25);}
+.sel-icon{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:600;}
+.cin-icon{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(59,130,246,0.3);}
+.din-icon{background:var(--pink-dim);color:var(--pink);border:1px solid rgba(236,72,153,0.3);}
+.sel-info{flex:1;min-width:0;}
+.sel-id{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);}
+.sel-name{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.clear-btn{width:20px;height:20px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--text3);cursor:pointer;border-radius:4px;font-size:16px;transition:color 0.15s;}
+.clear-btn:hover{color:var(--text);}
+.node-connector{display:flex;align-items:center;justify-content:center;padding:5px 0;color:var(--text4);}
+.node-connector::before,.node-connector::after{content:'';flex:1;height:1px;background:var(--border);margin:0 10px;}
+.nc-text{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--text4);letter-spacing:2px;}
+.options-row{display:flex;gap:8px;margin-bottom:10px;align-items:center;}
+.opt-label{font-size:11px;color:var(--text3);white-space:nowrap;}
+.opt-select{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:7px;padding:7px 10px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);outline:none;}
+.opt-select option{background:var(--surface3);}
+.find-btn{width:100%;padding:12px;background:var(--amber);color:#000;font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;border:none;border-radius:10px;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.find-btn:hover{background:var(--amber2);transform:translateY(-1px);box-shadow:0 6px 20px rgba(245,158,11,0.3);}
+.find-btn:active{transform:translateY(0);}
+.find-btn:disabled{opacity:0.35;cursor:not-allowed;transform:none;box-shadow:none;}
+
+/* Results */
+.results-scroll{flex:1;overflow-y:auto;padding:14px 18px;}
+.results-scroll::-webkit-scrollbar{width:3px;}
+.results-scroll::-webkit-scrollbar-thumb{background:var(--border3);border-radius:2px;}
+.result-status-box{border-radius:10px;padding:14px 16px;margin-bottom:12px;}
+.status-connected{background:var(--green-dim);border:1px solid rgba(16,185,129,0.25);}
+.status-disconnected{background:var(--red-dim);border:1px solid rgba(239,68,68,0.25);}
+.status-waiting{background:var(--surface2);border:1px solid var(--border2);}
+.status-row{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.status-indicator{width:8px;height:8px;border-radius:50%;}
+.ind-green{background:var(--green);box-shadow:0 0 8px var(--green);}
+.ind-red{background:var(--red);}
+.ind-grey{background:var(--text3);}
+.status-text{font-size:13px;font-weight:700;}
+.status-sub{font-size:11px;color:var(--text2);line-height:1.5;}
+.depth-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;background:var(--amber-dim);border:1px solid var(--amber-glow);border-radius:20px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--amber);margin-top:6px;}
+.path-title{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;margin-top:14px;}
+.path-chain{display:flex;flex-direction:column;}
+.path-node-row{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;transition:border-color 0.2s;}
+.path-node-row:hover{border-color:var(--border3);}
+.path-node-row.endpoint{border-color:rgba(245,158,11,0.35);background:var(--amber-dim);}
+.pn-icon{width:26px;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;flex-shrink:0;}
+.pni-cin{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(59,130,246,0.3);}
+.pni-din{background:var(--pink-dim);color:var(--pink);border:1px solid rgba(236,72,153,0.3);}
+.pn-info{flex:1;min-width:0;}
+.pn-id{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);}
+.pn-name{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pn-sub{font-size:10px;color:var(--text3);margin-top:1px;}
+.path-edge-row{display:flex;align-items:center;gap:8px;padding:3px 14px;}
+.pe-line{width:2px;height:16px;border-radius:1px;flex-shrink:0;}
+.pe-label{font-size:9px;padding:2px 7px;border-radius:4px;font-family:'IBM Plex Mono',monospace;letter-spacing:0.5px;font-weight:500;}
+.pe-cd{background:rgba(16,185,129,0.1);color:var(--green);border:1px solid rgba(16,185,129,0.2);}
+.pe-cc{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(59,130,246,0.2);}
+.pe-dd{background:rgba(139,92,246,0.1);color:var(--purple);border:1px solid rgba(139,92,246,0.2);}
+.alt-paths-section{margin-top:14px;}
+.alt-path-item{padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;margin-bottom:6px;transition:all 0.15s;}
+.alt-path-item:hover{border-color:var(--amber);background:var(--amber-dim);}
+.alt-path-chain{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.alt-path-meta{font-size:10px;color:var(--text3);margin-bottom:3px;}
+
+/* GRAPH */
+.graph-area{flex:1;position:relative;background:var(--bg);overflow:hidden;}
+#graph-svg{width:100%;height:100%;}
+.graph-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+.graph-empty-icon{font-size:60px;opacity:0.06;}
+.graph-empty-text{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text3);letter-spacing:2px;}
+.graph-empty-sub{font-size:11px;color:var(--text4);text-align:center;max-width:260px;line-height:1.6;}
+.graph-legend{position:absolute;bottom:20px;left:20px;background:rgba(12,16,24,0.92);border:1px solid var(--border2);border-radius:10px;padding:12px 16px;backdrop-filter:blur(8px);}
+.legend-label{font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;}
+.legend-row{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:11px;color:var(--text2);}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.leg-line{width:16px;height:2px;border-radius:1px;flex-shrink:0;}
+.graph-controls{position:absolute;top:16px;right:16px;display:flex;gap:6px;}
+.gc-btn{width:34px;height:34px;background:var(--surface);border:1px solid var(--border2);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;color:var(--text2);transition:all 0.15s;user-select:none;}
+.gc-btn:hover{background:var(--surface2);color:var(--text);border-color:var(--border3);}
+.graph-tooltip{position:absolute;background:var(--surface2);border:1px solid var(--border3);border-radius:8px;padding:10px 14px;font-size:12px;pointer-events:none;opacity:0;transition:opacity 0.15s;z-index:100;max-width:200px;}
+.graph-tooltip.visible{opacity:1;}
+.tooltip-id{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);}
+.tooltip-name{font-weight:700;margin:3px 0;}
+.tooltip-meta{font-size:10px;color:var(--text3);}
+
+/* DATA MANAGEMENT */
+.data-layout{flex:1;display:flex;overflow:hidden;}
+.data-sidebar{width:200px;background:var(--surface);border-right:1px solid var(--border2);padding:12px 10px;overflow-y:auto;}
+.data-sidebar-label{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;padding:0 8px;margin-bottom:6px;margin-top:10px;}
+.data-sidebar-btn{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border:none;background:none;border-radius:8px;cursor:pointer;transition:all 0.15s;text-align:left;font-family:'Outfit',sans-serif;color:var(--text2);font-size:12px;font-weight:500;}
+.data-sidebar-btn:hover{background:var(--surface2);color:var(--text);}
+.data-sidebar-btn.active{background:var(--amber-dim);color:var(--amber);}
+.dsb-icon{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;background:var(--surface3);flex-shrink:0;}
+.data-main{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.data-header{padding:14px 20px;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:space-between;}
+.data-title{font-size:15px;font-weight:800;letter-spacing:-0.3px;}
+.data-desc{font-size:11px;color:var(--text3);margin-top:2px;font-family:'IBM Plex Mono',monospace;}
+.add-record-btn{padding:8px 16px;background:var(--amber-dim);border:1px solid var(--amber-glow);color:var(--amber);font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;transition:all 0.2s;}
+.add-record-btn:hover{background:var(--amber);color:#000;}
+.data-content{flex:1;overflow:hidden;display:flex;}
+.table-panel{flex:1;overflow:auto;padding:18px 20px;}
+.table-panel::-webkit-scrollbar{width:4px;height:4px;}
+.table-panel::-webkit-scrollbar-thumb{background:var(--border3);border-radius:2px;}
+.dt-wrap{background:var(--surface);border:1px solid var(--border2);border-radius:12px;overflow:hidden;margin-bottom:16px;}
+.dt{width:100%;border-collapse:collapse;font-size:12px;}
+.dt th{padding:9px 14px;text-align:left;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;background:var(--surface2);border-bottom:1px solid var(--border2);white-space:nowrap;}
+.dt td{padding:10px 14px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text2);vertical-align:middle;}
+.dt tr:last-child td{border-bottom:none;}
+.dt tbody tr:hover td{background:rgba(255,255,255,0.015);}
+.dt-id{color:var(--text3) !important;font-size:10px !important;}
+.dt-name{color:var(--text) !important;font-weight:600;font-family:'Outfit',sans-serif !important;font-size:12px !important;}
+.chip{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-family:'IBM Plex Mono',monospace;}
+.chip-cin{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(59,130,246,0.2);}
+.chip-din{background:var(--pink-dim);color:var(--pink);border:1px solid rgba(236,72,153,0.2);}
+.chip-green{background:var(--green-dim);color:var(--green);border:1px solid rgba(16,185,129,0.2);}
+.chip-amber{background:var(--amber-dim);color:var(--amber);border:1px solid var(--amber-glow);}
+.chip-purple{background:var(--purple-dim);color:var(--purple);border:1px solid rgba(139,92,246,0.2);}
+.chip-blue{background:var(--blue-dim);color:var(--blue);border:1px solid rgba(59,130,246,0.2);}
+.del-btn{width:24px;height:24px;background:none;border:1px solid var(--border2);border-radius:5px;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;transition:all 0.15s;}
+.del-btn:hover{background:var(--red-dim);border-color:rgba(239,68,68,0.3);color:var(--red);}
+
+/* FORM */
+.form-panel{width:300px;border-left:1px solid var(--border2);background:var(--surface);overflow-y:auto;padding:18px;display:none;position:relative;}
+.form-panel.open{display:block;}
+.form-panel::-webkit-scrollbar{width:3px;}
+.form-panel::-webkit-scrollbar-thumb{background:var(--border3);}
+.form-title{font-size:14px;font-weight:800;margin-bottom:4px;letter-spacing:-0.3px;}
+.form-desc{font-size:11px;color:var(--text3);margin-bottom:16px;line-height:1.5;}
+.form-field{margin-bottom:12px;}
+.field-label{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:5px;}
+.field-input,.field-select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 11px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);outline:none;transition:border-color 0.15s;}
+.field-input:focus,.field-select:focus{border-color:var(--amber);}
+.field-input::placeholder{color:var(--text4);}
+.field-select option{background:var(--surface3);}
+.form-submit-btn{width:100%;padding:11px;background:var(--amber);color:#000;font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;border:none;border-radius:9px;cursor:pointer;transition:all 0.2s;margin-top:4px;}
+.form-submit-btn:hover{background:var(--amber2);}
+.form-close{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--text3);cursor:pointer;font-size:18px;line-height:1;}
+.form-close:hover{color:var(--text);}
+.form-divider{height:1px;background:var(--border2);margin:14px 0;}
+.empty-table{padding:40px;text-align:center;color:var(--text3);font-family:'IBM Plex Mono',monospace;font-size:11px;}
+
+/* SCHEMA */
+.schema-layout{flex:1;overflow-y:auto;padding:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;align-content:start;}
+.schema-layout::-webkit-scrollbar{width:4px;}
+.schema-layout::-webkit-scrollbar-thumb{background:var(--border3);}
+.schema-card{background:var(--surface);border:1px solid var(--border2);border-radius:14px;overflow:hidden;}
+.schema-card-header{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.schema-card-title{font-size:14px;font-weight:800;letter-spacing:-0.3px;}
+.schema-card-table{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--amber);background:var(--amber-dim);padding:3px 8px;border-radius:5px;border:1px solid var(--amber-glow);white-space:nowrap;}
+.schema-card-desc{font-size:11px;color:var(--text2);margin-top:4px;line-height:1.5;}
+.schema-fields{padding:14px 18px;}
+.field-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);}
+.field-row:last-child{border-bottom:none;}
+.field-row-name{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--blue);width:150px;flex-shrink:0;}
+.field-row-type{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--purple);width:80px;flex-shrink:0;}
+.field-row-desc{font-size:11px;color:var(--text3);flex:1;}
+.field-pk{font-family:'IBM Plex Mono',monospace;font-size:8px;padding:2px 5px;background:var(--amber-dim);color:var(--amber);border-radius:3px;border:1px solid var(--amber-glow);}
+.field-fk{font-family:'IBM Plex Mono',monospace;font-size:8px;padding:2px 5px;background:var(--purple-dim);color:var(--purple);border-radius:3px;border:1px solid rgba(139,92,246,0.2);}
+.schema-flow{grid-column:1/-1;background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:22px;}
+.schema-flow-title{font-size:16px;font-weight:800;margin-bottom:6px;}
+.schema-flow-desc{font-size:12px;color:var(--text2);margin-bottom:22px;line-height:1.6;}
+.flow-diagram{display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap;row-gap:14px;}
+.flow-node{padding:12px 16px;border-radius:10px;text-align:center;min-width:110px;}
+.flow-node-cin{background:var(--blue-dim);border:1px solid rgba(59,130,246,0.3);}
+.flow-node-din{background:var(--pink-dim);border:1px solid rgba(236,72,153,0.3);}
+.flow-node-type{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+.flow-node-cin .flow-node-type{color:var(--blue);}
+.flow-node-din .flow-node-type{color:var(--pink);}
+.flow-node-label{font-size:13px;font-weight:700;}
+.flow-edge{display:flex;flex-direction:column;align-items:center;padding:0 8px;gap:3px;}
+.flow-edge-line{width:36px;height:2px;border-radius:1px;}
+.flow-edge-label{font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text3);white-space:nowrap;}
+
+/* TABLE CONTROLS */
+.table-controls{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);flex-wrap:wrap;}
+.tbl-search{flex:1;min-width:160px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:7px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text);outline:none;transition:border-color 0.15s;}
+.tbl-search:focus{border-color:var(--amber);}
+.tbl-search::placeholder{color:var(--text4);}
+.tbl-page-info{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);white-space:nowrap;}
+.tbl-pager{display:flex;gap:4px;align-items:center;}
+.pg-btn{padding:5px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text2);font-size:11px;cursor:pointer;transition:all 0.15s;font-family:'IBM Plex Mono',monospace;}
+.pg-btn:hover:not(:disabled){background:var(--surface3);border-color:var(--border3);color:var(--text);}
+.pg-btn:disabled{opacity:0.3;cursor:not-allowed;}
+.pg-btn.active{background:var(--amber-dim);border-color:var(--amber-glow);color:var(--amber);}
+.tbl-per-page{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:5px 8px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text2);outline:none;}
+.tbl-per-page option{background:var(--surface3);}
+.dt th{cursor:pointer;user-select:none;position:relative;}
+.dt th:hover{color:var(--text2);}
+.dt th.sort-asc::after{content:' ▲';font-size:8px;color:var(--amber);}
+.dt th.sort-desc::after{content:' ▼';font-size:8px;color:var(--amber);}
+.data-header-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.import-excel-btn{padding:8px 14px;background:var(--green-dim);border:1px solid rgba(16,185,129,0.25);color:var(--green);font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;border-radius:8px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px;}
+.import-excel-btn:hover{background:var(--green);color:#000;}
+.import-excel-input{display:none;}
+.import-modal{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:500;display:none;align-items:center;justify-content:center;padding:16px;}
+.import-modal.open{display:flex;}
+.import-modal-box{background:var(--surface);border:1px solid var(--border2);border-radius:14px;padding:24px;max-width:480px;width:100%;}
+.import-modal-title{font-size:16px;font-weight:800;margin-bottom:6px;}
+.import-modal-desc{font-size:12px;color:var(--text3);margin-bottom:18px;line-height:1.6;}
+.import-table-select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text);outline:none;margin-bottom:12px;}
+.import-table-select option{background:var(--surface3);}
+.import-drop-zone{border:2px dashed var(--border3);border-radius:10px;padding:28px;text-align:center;margin-bottom:14px;cursor:pointer;transition:all 0.2s;}
+.import-drop-zone:hover,.import-drop-zone.drag-over{border-color:var(--amber);background:var(--amber-dim);}
+.import-drop-icon{font-size:28px;margin-bottom:8px;}
+.import-drop-text{font-size:13px;color:var(--text2);font-weight:600;}
+.import-drop-sub{font-size:11px;color:var(--text3);margin-top:4px;}
+.import-preview{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text2);margin-bottom:12px;max-height:120px;overflow-y:auto;display:none;}
+.import-modal-btns{display:flex;gap:8px;justify-content:flex-end;}
+.import-cancel-btn{padding:9px 18px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;cursor:pointer;}
+.import-confirm-btn{padding:9px 18px;background:var(--amber);border:none;border-radius:8px;color:#000;font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;cursor:pointer;transition:all 0.2s;}
+.import-confirm-btn:hover{background:var(--amber2);}
+.import-confirm-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+/* TOAST */
+.toast-container{position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:6px;}
+.toast{padding:11px 18px;border-radius:9px;font-size:12px;font-weight:600;animation:slideInT 0.3s ease;max-width:300px;display:flex;align-items:center;gap:8px;}
+.toast-success{background:var(--green-dim);border:1px solid rgba(16,185,129,0.3);color:var(--green);}
+.toast-error{background:var(--red-dim);border:1px solid rgba(239,68,68,0.3);color:var(--red);}
+.toast-info{background:var(--amber-dim);border:1px solid var(--amber-glow);color:var(--amber);}
+@keyframes slideInT{from{transform:translateX(40px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+
+/* MOBILE RESPONSIVE */
+@media (max-width:768px){
+  html,body{overflow:auto;}
+  .app{height:auto;min-height:100vh;}
+  .content{overflow:auto;}
+  .tab-panel{overflow:auto;}
+  .header{height:auto;padding:10px 12px;flex-wrap:wrap;gap:8px;}
+  .logo-tag{display:none;}
+  .logo-name{font-size:14px;}
+  .header-nav{order:3;width:100%;justify-content:center;border-top:1px solid var(--border);padding-top:8px;margin-top:4px;}
+  .nav-btn{padding:6px 10px;font-size:10px;}
+  .header-stats{gap:10px;}
+  .hstat-val{font-size:12px;}
+  .hstat-lbl{font-size:8px;}
+
+  /* Explore layout stacks vertically */
+  .explore-layout{flex-direction:column;}
+  .left-panel{width:100%;min-width:0;border-right:none;border-bottom:1px solid var(--border2);max-height:50vh;overflow-y:auto;}
+  .graph-area{min-height:50vh;flex:1;}
+  .graph-legend{bottom:10px;left:10px;padding:8px 10px;}
+  .legend-label{font-size:7px;}
+  .legend-row{font-size:9px;}
+
+  /* Data management stacks */
+  .data-layout{flex-direction:column;}
+  .data-sidebar{width:100%;border-right:none;border-bottom:1px solid var(--border2);display:flex;flex-direction:row;overflow-x:auto;padding:8px;gap:4px;}
+  .data-sidebar-label{display:none;}
+  .data-sidebar-btn{white-space:nowrap;flex-shrink:0;}
+  .data-content{flex-direction:column;}
+  .form-panel{width:100%;border-left:none;border-top:1px solid var(--border2);}
+  .data-header{flex-direction:column;align-items:flex-start;gap:8px;}
+  .data-header-actions{width:100%;}
+  .add-record-btn,.import-excel-btn{flex:1;justify-content:center;}
+  .table-controls{gap:6px;}
+  .tbl-pager{flex-wrap:wrap;}
+
+  /* Schema */
+  .schema-layout{padding:12px;gap:12px;}
+  .schema-card-header{flex-direction:column;gap:6px;}
+  .flow-diagram{gap:0;flex-wrap:wrap;}
+  .flow-node{min-width:80px;padding:8px 10px;}
+
+  /* Table panel */
+  .table-panel{overflow-x:auto;padding:10px;}
+  .dt td,.dt th{padding:7px 10px;font-size:10px;}
+  .dt-name{font-size:11px!important;}
+
+  /* Import modal */
+  .import-modal-box{margin:10px;}
+  .toast-container{bottom:10px;right:10px;left:10px;}
+  .toast{max-width:100%;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="header">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg viewBox="0 0 34 34" fill="none">
+        <circle cx="9" cy="9" r="5" fill="none" stroke="#3B82F6" stroke-width="1.5"/>
+        <circle cx="25" cy="9" r="5" fill="none" stroke="#EC4899" stroke-width="1.5"/>
+        <circle cx="9" cy="25" r="5" fill="none" stroke="#EC4899" stroke-width="1.5"/>
+        <circle cx="25" cy="25" r="5" fill="none" stroke="#3B82F6" stroke-width="1.5"/>
+        <circle cx="17" cy="17" r="4" fill="#F59E0B" opacity="0.95"/>
+        <line x1="14" y1="9" x2="20" y2="9" stroke="#4A5568" stroke-width="1"/>
+        <line x1="9" y1="14" x2="9" y2="20" stroke="#4A5568" stroke-width="1"/>
+        <line x1="25" y1="14" x2="25" y2="20" stroke="#4A5568" stroke-width="1"/>
+        <line x1="14" y1="25" x2="20" y2="25" stroke="#4A5568" stroke-width="1"/>
+        <line x1="13" y1="14" x2="15" y2="15.5" stroke="#F59E0B" stroke-width="1.2" opacity="0.7"/>
+        <line x1="21" y1="14" x2="19" y2="15.5" stroke="#F59E0B" stroke-width="1.2" opacity="0.7"/>
+        <line x1="13" y1="20" x2="15" y2="18.5" stroke="#F59E0B" stroke-width="1.2" opacity="0.7"/>
+        <line x1="21" y1="20" x2="19" y2="18.5" stroke="#F59E0B" stroke-width="1.2" opacity="0.7"/>
+      </svg>
+    </div>
+    <div class="logo-text-group">
+      <div class="logo-name">Relay<span>Net</span></div>
+      <div class="logo-tag">Related Party Network Explorer</div>
+    </div>
+  </div>
+  <div class="header-nav">
+    <button class="nav-btn active" data-tab="explore" onclick="switchTab('explore',this)">⬡ Network Explorer</button>
+    <button class="nav-btn" data-tab="data" onclick="switchTab('data',this)">⊞ Data Management</button>
+    <button class="nav-btn" data-tab="schema" onclick="switchTab('schema',this)">◈ Schema</button>
+  </div>
+  <div class="header-stats">
+    <div class="hstat"><span class="hstat-val" id="hstat-co">0</span><span class="hstat-lbl">CIN</span></div>
+    <div class="hstat"><span class="hstat-val" id="hstat-di">0</span><span class="hstat-lbl">DIN</span></div>
+    <div class="hstat"><span class="hstat-val" id="hstat-lk">0</span><span class="hstat-lbl">Links</span></div>
+  </div>
+</header>
+
+<div class="content">
+<!-- EXPLORE TAB -->
+<div class="tab-panel active" id="tab-explore">
+<div class="explore-layout">
+<div class="left-panel">
+  <div class="panel-section">
+    <div class="section-head"><div class="section-head-dot" style="background:var(--amber)"></div><div class="section-head-label">Source Node (A)</div></div>
+    <div class="node-picker">
+      <div class="picker-header">
+        <span class="picker-label">Starting Point</span>
+        <div class="type-switch">
+          <button class="type-switch-btn cin-active" id="typeA-cin" onclick="setType('A','CIN')">CIN</button>
+          <button class="type-switch-btn" id="typeA-din" onclick="setType('A','DIN')">DIN</button>
+        </div>
+      </div>
+      <div class="picker-body">
+        <input class="search-field" id="searchA" placeholder="Search company or CIN..." autocomplete="off">
+        <div class="autocomplete-list" id="acA"></div>
+        <div class="selected-badge" id="selA">
+          <div class="sel-icon cin-icon" id="selA-icon">CIN</div>
+          <div class="sel-info"><div class="sel-id" id="selA-id"></div><div class="sel-name" id="selA-name"></div></div>
+          <button class="clear-btn" onclick="clearSel('A')">×</button>
+        </div>
+      </div>
+    </div>
+    <div class="node-connector"><span class="nc-text">TO</span></div>
+    <div class="section-head" style="margin-top:8px"><div class="section-head-dot" style="background:var(--blue)"></div><div class="section-head-label">Target Node (B)</div></div>
+    <div class="node-picker">
+      <div class="picker-header">
+        <span class="picker-label">Target</span>
+        <div class="type-switch">
+          <button class="type-switch-btn cin-active" id="typeB-cin" onclick="setType('B','CIN')">CIN</button>
+          <button class="type-switch-btn" id="typeB-din" onclick="setType('B','DIN')">DIN</button>
+        </div>
+      </div>
+      <div class="picker-body">
+        <input class="search-field" id="searchB" placeholder="Search company or CIN..." autocomplete="off">
+        <div class="autocomplete-list" id="acB"></div>
+        <div class="selected-badge" id="selB">
+          <div class="sel-icon cin-icon" id="selB-icon">CIN</div>
+          <div class="sel-info"><div class="sel-id" id="selB-id"></div><div class="sel-name" id="selB-name"></div></div>
+          <button class="clear-btn" onclick="clearSel('B')">×</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="options-row">
+      <span class="opt-label">Max Depth</span>
+      <select class="opt-select" id="maxDepth">
+        <option value="4">4 layers</option><option value="6" selected>6 layers</option>
+        <option value="8">8 layers</option><option value="10">10 layers</option>
+      </select>
+    </div>
+    <button class="find-btn" id="findBtn" onclick="findConnections()" disabled>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      Find Connection Path
+    </button>
+  </div>
+  <div class="results-scroll" id="results-area">
+    <div class="result-status-box status-waiting">
+      <div class="status-row"><div class="status-indicator ind-grey"></div><div class="status-text" style="color:var(--text2)">Select two nodes to begin</div></div>
+      <div class="status-sub">Choose a Source and Target node, then click Find Connection Path to discover relationships and trace any fraud routing paths.</div>
+    </div>
+  </div>
+</div>
+<div class="graph-area" id="graph-area">
+  <div class="graph-empty" id="graph-empty">
+    <div class="graph-empty-icon">⬡</div>
+    <div class="graph-empty-text">NETWORK GRAPH</div>
+    <div class="graph-empty-sub">Run a connection search to visualize the relationship network between entities</div>
+  </div>
+  <svg id="graph-svg" style="display:none"><g id="graph-g"></g></svg>
+  <div class="graph-legend" id="graph-legend" style="display:none">
+    <div class="legend-label">Legend</div>
+    <div class="legend-row"><div class="leg-dot" style="background:var(--blue)"></div>Company (CIN)</div>
+    <div class="legend-row"><div class="leg-dot" style="background:var(--pink)"></div>Director (DIN)</div>
+    <div class="legend-row"><div class="leg-dot" style="background:var(--amber)"></div>Path Node</div>
+    <div class="legend-row"><div class="leg-line" style="background:var(--green)"></div>Director Link</div>
+    <div class="legend-row"><div class="leg-line" style="background:var(--blue)"></div>Corp Relation</div>
+    <div class="legend-row"><div class="leg-line" style="background:var(--purple)"></div>Family Link</div>
+    <div class="legend-row"><div class="leg-line" style="background:var(--amber)"></div>Active Path</div>
+  </div>
+  <div class="graph-controls">
+    <div class="gc-btn" onclick="zoomGraph(1.25)" title="Zoom In">+</div>
+    <div class="gc-btn" onclick="zoomGraph(0.8)" title="Zoom Out">−</div>
+    <div class="gc-btn" onclick="resetZoom()" title="Reset">⊡</div>
+  </div>
+  <div class="graph-tooltip" id="graph-tooltip"></div>
+</div>
+</div>
+</div>
+
+<!-- DATA MANAGEMENT TAB -->
+<div class="tab-panel" id="tab-data">
+<div class="data-layout">
+  <div class="data-sidebar">
+    <div class="data-sidebar-label">Tables</div>
+    <button class="data-sidebar-btn active" id="dsb-companies" onclick="showDataView('companies',this)"><div class="dsb-icon">🏢</div>Companies</button>
+    <button class="data-sidebar-btn" id="dsb-directors" onclick="showDataView('directors',this)"><div class="dsb-icon">👤</div>Directors</button>
+    <button class="data-sidebar-btn" id="dsb-company_directors" onclick="showDataView('company_directors',this)"><div class="dsb-icon">🔗</div><span>Co ↔ Dir</span></button>
+    <button class="data-sidebar-btn" id="dsb-director_relations" onclick="showDataView('director_relations',this)"><div class="dsb-icon">👨‍👩‍👧</div>Family</button>
+    <button class="data-sidebar-btn" id="dsb-company_relations" onclick="showDataView('company_relations',this)"><div class="dsb-icon">🏛️</div>Corp Rel</button>
+  </div>
+  <div class="data-main">
+    <div class="data-header">
+      <div><div class="data-title" id="dt-title">Companies</div><div class="data-desc" id="dt-desc">table: companies — CIN master data</div></div>
+      <div class="data-header-actions">
+        <button class="import-excel-btn" onclick="openImportModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Import Excel
+        </button>
+        <button class="add-record-btn" onclick="openForm()">+ Add Record</button>
+      </div>
+    </div>
+    <div class="data-content">
+      <div class="table-panel" id="table-panel"></div>
+      <div class="form-panel" id="form-panel"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- SCHEMA TAB -->
+<div class="tab-panel" id="tab-schema">
+<div class="schema-layout">
+  <div class="schema-flow">
+    <div class="schema-flow-title">Entity Relationship & Graph Model</div>
+    <div class="schema-flow-desc">RelayNet uses a unified property graph where Companies (CIN nodes) and Directors (DIN nodes) are connected through three types of edges. BFS finds the shortest path; DFS finds all paths within depth limit. This enables detection of related party transactions and routing fraud across corporate networks.</div>
+    <div class="flow-diagram">
+      <div class="flow-node flow-node-cin"><div class="flow-node-type">Company</div><div class="flow-node-label" style="color:var(--blue)">CIN Node</div></div>
+      <div class="flow-edge"><div class="flow-edge-line" style="background:var(--green)"></div><div class="flow-edge-label" style="color:var(--green)">is_director_of</div></div>
+      <div class="flow-node flow-node-din"><div class="flow-node-type">Director</div><div class="flow-node-label" style="color:var(--pink)">DIN Node</div></div>
+      <div class="flow-edge"><div class="flow-edge-line" style="background:var(--purple)"></div><div class="flow-edge-label" style="color:var(--purple)">family_of</div></div>
+      <div class="flow-node flow-node-din"><div class="flow-node-type">Director</div><div class="flow-node-label" style="color:var(--pink)">DIN Node</div></div>
+      <div class="flow-edge"><div class="flow-edge-line" style="background:var(--green)"></div><div class="flow-edge-label" style="color:var(--green)">is_director_of</div></div>
+      <div class="flow-node flow-node-cin"><div class="flow-node-type">Company</div><div class="flow-node-label" style="color:var(--blue)">CIN Node</div></div>
+      <div class="flow-edge"><div class="flow-edge-line" style="background:var(--blue)"></div><div class="flow-edge-label" style="color:var(--blue)">corp_relation</div></div>
+      <div class="flow-node flow-node-cin"><div class="flow-node-type">Company</div><div class="flow-node-label" style="color:var(--blue)">CIN Node</div></div>
+    </div>
+  </div>
+
+  <div class="schema-card">
+    <div class="schema-card-header"><div><div class="schema-card-title">Companies</div><div class="schema-card-desc">Master registry of all companies. Each CIN is a unique node in the graph.</div></div><div class="schema-card-table">companies</div></div>
+    <div class="schema-fields">
+      <div class="field-row"><div class="field-row-name">cin</div><div class="field-row-type">VARCHAR(21)</div><div class="field-row-desc">Corporate Identity Number</div><span class="field-pk">PK</span></div>
+      <div class="field-row"><div class="field-row-name">name</div><div class="field-row-type">VARCHAR(255)</div><div class="field-row-desc">Registered company name</div></div>
+      <div class="field-row"><div class="field-row-name">industry</div><div class="field-row-type">VARCHAR(100)</div><div class="field-row-desc">Industry / sector classification</div></div>
+      <div class="field-row"><div class="field-row-name">registered_state</div><div class="field-row-type">VARCHAR(50)</div><div class="field-row-desc">State of incorporation</div></div>
+      <div class="field-row"><div class="field-row-name">incorporation_date</div><div class="field-row-type">DATE</div><div class="field-row-desc">Date of incorporation</div></div>
+      <div class="field-row"><div class="field-row-name">status</div><div class="field-row-type">ENUM</div><div class="field-row-desc">Active / Struck Off / Amalgamated</div></div>
+    </div>
+  </div>
+
+  <div class="schema-card">
+    <div class="schema-card-header"><div><div class="schema-card-title">Directors</div><div class="schema-card-desc">Master registry of all directors/officers. Each DIN is a unique node in the graph.</div></div><div class="schema-card-table">directors</div></div>
+    <div class="schema-fields">
+      <div class="field-row"><div class="field-row-name">din</div><div class="field-row-type">VARCHAR(8)</div><div class="field-row-desc">Director Identification Number</div><span class="field-pk">PK</span></div>
+      <div class="field-row"><div class="field-row-name">name</div><div class="field-row-type">VARCHAR(255)</div><div class="field-row-desc">Full legal name</div></div>
+      <div class="field-row"><div class="field-row-name">pan</div><div class="field-row-type">VARCHAR(10)</div><div class="field-row-desc">Permanent Account Number</div></div>
+      <div class="field-row"><div class="field-row-name">dob</div><div class="field-row-type">DATE</div><div class="field-row-desc">Date of birth</div></div>
+      <div class="field-row"><div class="field-row-name">nationality</div><div class="field-row-type">VARCHAR(50)</div><div class="field-row-desc">Country of citizenship</div></div>
+      <div class="field-row"><div class="field-row-name">status</div><div class="field-row-type">ENUM</div><div class="field-row-desc">Active / Disqualified / Deceased</div></div>
+    </div>
+  </div>
+
+  <div class="schema-card">
+    <div class="schema-card-header"><div><div class="schema-card-title">Company ↔ Director Links</div><div class="schema-card-desc">Normalized bridge table. Replaces storing DIN lists inside company records — enables proper graph traversal.</div></div><div class="schema-card-table">company_directors</div></div>
+    <div class="schema-fields">
+      <div class="field-row"><div class="field-row-name">id</div><div class="field-row-type">INT</div><div class="field-row-desc">Auto-increment</div><span class="field-pk">PK</span></div>
+      <div class="field-row"><div class="field-row-name">cin</div><div class="field-row-type">VARCHAR(21)</div><div class="field-row-desc">→ companies.cin</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">din</div><div class="field-row-type">VARCHAR(8)</div><div class="field-row-desc">→ directors.din</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">designation</div><div class="field-row-type">VARCHAR(50)</div><div class="field-row-desc">MD, Director, CFO, CS, CEO…</div></div>
+      <div class="field-row"><div class="field-row-name">date_of_appointment</div><div class="field-row-type">DATE</div><div class="field-row-desc">Appointment date</div></div>
+      <div class="field-row"><div class="field-row-name">date_of_cessation</div><div class="field-row-type">DATE</div><div class="field-row-desc">NULL if currently active</div></div>
+      <div class="field-row"><div class="field-row-name">is_active</div><div class="field-row-type">BOOLEAN</div><div class="field-row-desc">Current active status flag</div></div>
+    </div>
+  </div>
+
+  <div class="schema-card">
+    <div class="schema-card-header"><div><div class="schema-card-title">Director Family Relations</div><div class="schema-card-desc">Undirected edges between directors for family/personal ties. Critical for detecting benami arrangements and fund routing through relatives.</div></div><div class="schema-card-table">director_relations</div></div>
+    <div class="schema-fields">
+      <div class="field-row"><div class="field-row-name">id</div><div class="field-row-type">INT</div><div class="field-row-desc">Auto-increment</div><span class="field-pk">PK</span></div>
+      <div class="field-row"><div class="field-row-name">din1</div><div class="field-row-type">VARCHAR(8)</div><div class="field-row-desc">→ directors.din</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">din2</div><div class="field-row-type">VARCHAR(8)</div><div class="field-row-desc">→ directors.din</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">relation</div><div class="field-row-type">ENUM</div><div class="field-row-desc">Spouse / Child / Parent / Sibling / In-law</div></div>
+    </div>
+  </div>
+
+  <div class="schema-card">
+    <div class="schema-card-header"><div><div class="schema-card-title">Corporate Relations</div><div class="schema-card-desc">Inter-company edges. Captures Holding, Subsidiary, Associate, Group, and Joint Venture structures for related-party transaction mapping.</div></div><div class="schema-card-table">company_relations</div></div>
+    <div class="schema-fields">
+      <div class="field-row"><div class="field-row-name">id</div><div class="field-row-type">INT</div><div class="field-row-desc">Auto-increment</div><span class="field-pk">PK</span></div>
+      <div class="field-row"><div class="field-row-name">cin1</div><div class="field-row-type">VARCHAR(21)</div><div class="field-row-desc">→ companies.cin</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">cin2</div><div class="field-row-type">VARCHAR(21)</div><div class="field-row-desc">→ companies.cin</div><span class="field-fk">FK</span></div>
+      <div class="field-row"><div class="field-row-name">relation_type</div><div class="field-row-type">ENUM</div><div class="field-row-desc">Associate / Group / JV / Subsidiary / Holding</div></div>
+      <div class="field-row"><div class="field-row-name">effective_date</div><div class="field-row-type">DATE</div><div class="field-row-desc">When relation became effective</div></div>
+      <div class="field-row"><div class="field-row-name">ownership_pct</div><div class="field-row-type">DECIMAL(5,2)</div><div class="field-row-desc">Ownership % if applicable</div></div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- EXCEL IMPORT MODAL -->
+<div class="import-modal" id="import-modal">
+  <div class="import-modal-box">
+    <div class="import-modal-title">Import from Excel</div>
+    <div class="import-modal-desc">Upload an .xlsx or .csv file. The first row must be headers matching the table columns. Existing data is preserved; duplicates are skipped.</div>
+    <select class="import-table-select" id="import-table-select">
+      <option value="companies">Companies (cin, name, industry, registered_state, incorporation_date, status)</option>
+      <option value="directors">Directors (din, name, pan, dob, nationality, status)</option>
+      <option value="company_directors">Company↔Director Links (cin, din, designation, date_of_appointment, is_active)</option>
+      <option value="director_relations">Director Relations (din1, din2, relation)</option>
+      <option value="company_relations">Corporate Relations (cin1, cin2, relation_type, effective_date, ownership_pct)</option>
+    </select>
+    <div class="import-drop-zone" id="import-drop-zone" onclick="document.getElementById('import-file-input').click()">
+      <input type="file" id="import-file-input" accept=".xlsx,.xls,.csv" style="display:none">
+      <div class="import-drop-icon">📂</div>
+      <div class="import-drop-text">Click to browse or drag & drop</div>
+      <div class="import-drop-sub">Supports .xlsx, .xls, .csv files</div>
+    </div>
+    <div class="import-preview" id="import-preview"></div>
+    <div class="import-modal-btns">
+      <button class="import-cancel-btn" onclick="closeImportModal()">Cancel</button>
+      <button class="import-confirm-btn" id="import-confirm-btn" onclick="confirmImport()" disabled>Import Records</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+const DB={
+  companies:[
+    {cin:'L17110MH1973PLC019786',name:'Reliance Industries Ltd',industry:'Energy & Petrochemicals',registered_state:'Maharashtra',incorporation_date:'1973-05-08',status:'Active'},
+    {cin:'L65910MH1994PLC220782',name:'Reliance Jio Infocomm Ltd',industry:'Telecommunications',registered_state:'Maharashtra',incorporation_date:'2007-02-15',status:'Active'},
+    {cin:'U74899MH2019PTC325412',name:'Jio Platforms Ltd',industry:'Technology',registered_state:'Maharashtra',incorporation_date:'2019-01-02',status:'Active'},
+    {cin:'L67120WB1956PLC023367',name:'Tata Steel Ltd',industry:'Steel & Mining',registered_state:'West Bengal',incorporation_date:'1907-08-26',status:'Active'},
+    {cin:'L72200MH1945PLC004520',name:'Tata Consultancy Services Ltd',industry:'Information Technology',registered_state:'Maharashtra',incorporation_date:'1968-04-01',status:'Active'},
+    {cin:'U40100GJ2013PTC076235',name:'Adani Power Ltd',industry:'Power Generation',registered_state:'Gujarat',incorporation_date:'1996-08-22',status:'Active'},
+    {cin:'L51109GJ1988PLC010165',name:'Adani Enterprises Ltd',industry:'Infrastructure & Trading',registered_state:'Gujarat',incorporation_date:'1988-07-25',status:'Active'},
+    {cin:'U74999MH2008PTC180010',name:'Adani Green Energy Ltd',industry:'Renewable Energy',registered_state:'Gujarat',incorporation_date:'2015-01-20',status:'Active'},
+    {cin:'L24230RJ1979PLC001603',name:'Ultratech Cement Ltd',industry:'Cement',registered_state:'Rajasthan',incorporation_date:'1983-08-24',status:'Active'},
+    {cin:'L36912MH1988PLC166440',name:'Grasim Industries Ltd',industry:'Textiles & Cement',registered_state:'Maharashtra',incorporation_date:'1947-08-25',status:'Active'},
+  ],
+  directors:[
+    {din:'00001281',name:'Mukesh D Ambani',pan:'AABPA4165H',dob:'1957-04-19',nationality:'Indian',status:'Active'},
+    {din:'00001348',name:'Nita M Ambani',pan:'AABPA4166J',dob:'1963-11-01',nationality:'Indian',status:'Active'},
+    {din:'00001582',name:'Isha M Ambani',pan:'AABPA4167K',dob:'1991-10-23',nationality:'Indian',status:'Active'},
+    {din:'00001890',name:'Akash M Ambani',pan:'AABPA4168L',dob:'1991-10-23',nationality:'Indian',status:'Active'},
+    {din:'00120299',name:'N Chandrasekaran',pan:'AAGPC4512B',dob:'1963-06-02',nationality:'Indian',status:'Active'},
+    {din:'00009232',name:'Ratan N Tata',pan:'AAGPT0001A',dob:'1937-12-28',nationality:'Indian',status:'Active'},
+    {din:'00075815',name:'Koushik Chatterjee',pan:'AAGPC4513C',dob:'1968-03-15',nationality:'Indian',status:'Active'},
+    {din:'00006273',name:'Gautam S Adani',pan:'AAGPA4901F',dob:'1962-06-24',nationality:'Indian',status:'Active'},
+    {din:'00009548',name:'Rajesh S Adani',pan:'AAGPA4902G',dob:'1965-04-10',nationality:'Indian',status:'Active'},
+    {din:'00065960',name:'Pranav V Adani',pan:'AAGPA4903H',dob:'1975-08-20',nationality:'Indian',status:'Active'},
+    {din:'00006412',name:'Kumar M Birla',pan:'AABPB0001A',dob:'1967-06-14',nationality:'Indian',status:'Active'},
+    {din:'00012345',name:'Ananya K Birla',pan:'AABPB0002B',dob:'1994-07-17',nationality:'Indian',status:'Active'},
+  ],
+  company_directors:[
+    {id:1,cin:'L17110MH1973PLC019786',din:'00001281',designation:'Chairman & MD',date_of_appointment:'2002-06-27',date_of_cessation:null,is_active:true},
+    {id:2,cin:'L17110MH1973PLC019786',din:'00001348',designation:'Non-Executive Director',date_of_appointment:'2014-06-18',date_of_cessation:null,is_active:true},
+    {id:3,cin:'L17110MH1973PLC019786',din:'00001582',designation:'Executive Director',date_of_appointment:'2020-06-21',date_of_cessation:null,is_active:true},
+    {id:4,cin:'L17110MH1973PLC019786',din:'00001890',designation:'Executive Director',date_of_appointment:'2020-06-21',date_of_cessation:null,is_active:true},
+    {id:5,cin:'L65910MH1994PLC220782',din:'00001281',designation:'Chairman',date_of_appointment:'2010-03-11',date_of_cessation:null,is_active:true},
+    {id:6,cin:'L65910MH1994PLC220782',din:'00001582',designation:'Director',date_of_appointment:'2020-06-21',date_of_cessation:null,is_active:true},
+    {id:7,cin:'U74899MH2019PTC325412',din:'00001890',designation:'Director',date_of_appointment:'2019-04-01',date_of_cessation:null,is_active:true},
+    {id:8,cin:'L67120WB1956PLC023367',din:'00120299',designation:'Executive Chairman',date_of_appointment:'2017-01-12',date_of_cessation:null,is_active:true},
+    {id:9,cin:'L72200MH1945PLC004520',din:'00120299',designation:'Chairman',date_of_appointment:'2017-01-12',date_of_cessation:null,is_active:true},
+    {id:10,cin:'L67120WB1956PLC023367',din:'00075815',designation:'CFO & ED',date_of_appointment:'2013-05-01',date_of_cessation:null,is_active:true},
+    {id:11,cin:'U40100GJ2013PTC076235',din:'00006273',designation:'Chairman',date_of_appointment:'1996-09-01',date_of_cessation:null,is_active:true},
+    {id:12,cin:'L51109GJ1988PLC010165',din:'00006273',designation:'Chairman & MD',date_of_appointment:'1988-07-25',date_of_cessation:null,is_active:true},
+    {id:13,cin:'U74999MH2008PTC180010',din:'00006273',designation:'Chairman',date_of_appointment:'2015-01-20',date_of_cessation:null,is_active:true},
+    {id:14,cin:'L51109GJ1988PLC010165',din:'00009548',designation:'Managing Director',date_of_appointment:'2006-01-15',date_of_cessation:null,is_active:true},
+    {id:15,cin:'U40100GJ2013PTC076235',din:'00065960',designation:'Director',date_of_appointment:'2016-03-10',date_of_cessation:null,is_active:true},
+    {id:16,cin:'L24230RJ1979PLC001603',din:'00006412',designation:'Chairman',date_of_appointment:'2004-07-06',date_of_cessation:null,is_active:true},
+    {id:17,cin:'L36912MH1988PLC166440',din:'00006412',designation:'Chairman',date_of_appointment:'1995-10-01',date_of_cessation:null,is_active:true},
+    {id:18,cin:'L36912MH1988PLC166440',din:'00012345',designation:'Independent Director',date_of_appointment:'2019-08-01',date_of_cessation:null,is_active:true},
+  ],
+  director_relations:[
+    {id:1,din1:'00001281',din2:'00001348',relation:'Spouse'},
+    {id:2,din1:'00001281',din2:'00001582',relation:'Child'},
+    {id:3,din1:'00001281',din2:'00001890',relation:'Child'},
+    {id:4,din1:'00001348',din2:'00001582',relation:'Child'},
+    {id:5,din1:'00001348',din2:'00001890',relation:'Child'},
+    {id:6,din1:'00006273',din2:'00009548',relation:'Sibling'},
+    {id:7,din1:'00006273',din2:'00065960',relation:'Child'},
+    {id:8,din1:'00006412',din2:'00012345',relation:'Child'},
+    {id:9,din1:'00120299',din2:'00075815',relation:'Colleague'},
+  ],
+  company_relations:[
+    {id:1,cin1:'L17110MH1973PLC019786',cin2:'L65910MH1994PLC220782',relation_type:'Subsidiary',effective_date:'2010-06-01',ownership_pct:66.7},
+    {id:2,cin1:'L17110MH1973PLC019786',cin2:'U74899MH2019PTC325412',relation_type:'Subsidiary',effective_date:'2019-04-01',ownership_pct:67.2},
+    {id:3,cin1:'L65910MH1994PLC220782',cin2:'U74899MH2019PTC325412',relation_type:'Associate',effective_date:'2019-04-01',ownership_pct:33.8},
+    {id:4,cin1:'L67120WB1956PLC023367',cin2:'L72200MH1945PLC004520',relation_type:'Group',effective_date:'1968-04-01',ownership_pct:null},
+    {id:5,cin1:'U40100GJ2013PTC076235',cin2:'L51109GJ1988PLC010165',relation_type:'Group',effective_date:'1996-08-22',ownership_pct:null},
+    {id:6,cin1:'L51109GJ1988PLC010165',cin2:'U74999MH2008PTC180010',relation_type:'Subsidiary',effective_date:'2015-01-20',ownership_pct:60.0},
+    {id:7,cin1:'L24230RJ1979PLC001603',cin2:'L36912MH1988PLC166440',relation_type:'Group',effective_date:'2004-07-06',ownership_pct:null},
+  ],
+  _nid:{cd:19,dr:10,cr:8}
+};
+
+const ST={selA:null,selB:null,typeA:'CIN',typeB:'CIN',curView:'companies',sim:null,zoom:null,svgSel:null};
+
+function buildGraph(){
+  const adj={};
+  const addEdge=(a,b,type,label)=>{
+    if(!adj[a])adj[a]=[];if(!adj[b])adj[b]=[];
+    adj[a].push({to:b,edgeType:type,label});
+    adj[b].push({to:a,edgeType:type,label});
+  };
+  DB.company_directors.filter(r=>r.is_active).forEach(r=>addEdge('CIN:'+r.cin,'DIN:'+r.din,'company-director',r.designation));
+  DB.director_relations.forEach(r=>addEdge('DIN:'+r.din1,'DIN:'+r.din2,'family',r.relation));
+  DB.company_relations.forEach(r=>addEdge('CIN:'+r.cin1,'CIN:'+r.cin2,'corporate',r.relation_type));
+  return adj;
+}
+
+function bfs(adj,src,dst,maxD){
+  if(src===dst)return[src];
+  const vis=new Set([src]);const q=[[src]];
+  while(q.length){
+    const p=q.shift();if(p.length>maxD+1)break;
+    const n=p[p.length-1];
+    for(const{to}of(adj[n]||[])){
+      if(to===dst)return[...p,to];
+      if(!vis.has(to)){vis.add(to);q.push([...p,to]);}
+    }
+  }return null;
+}
+
+function allPaths(adj,src,dst,maxD){
+  const res=[];
+  const dfs=(path,vis)=>{
+    const cur=path[path.length-1];
+    if(cur===dst){res.push([...path]);return;}
+    if(path.length>maxD+1)return;
+    for(const{to}of(adj[cur]||[])){
+      if(!vis.has(to)){vis.add(to);path.push(to);dfs(path,vis);path.pop();vis.delete(to);}
+    }
+  };
+  dfs([src],new Set([src]));
+  return res.sort((a,b)=>a.length-b.length);
+}
+
+function nLabel(id){
+  const[t,v]=id.split(':');
+  if(t==='CIN'){const c=DB.companies.find(x=>x.cin===v);return c?c.name:v;}
+  const d=DB.directors.find(x=>x.din===v);return d?d.name:v;
+}
+function nMeta(id){
+  const[t,v]=id.split(':');
+  if(t==='CIN'){const c=DB.companies.find(x=>x.cin===v);return c?c.industry:'';}
+  const d=DB.directors.find(x=>x.din===v);return d?'DIN: '+d.din:'';
+}
+function getEdge(adj,a,b){return(adj[a]||[]).find(e=>e.to===b)||null;}
+
+function setType(node,type){
+  ST['type'+node]=type;ST['sel'+node]=null;
+  const c=document.getElementById('type'+node+'-cin');
+  const d=document.getElementById('type'+node+'-din');
+  c.className='type-switch-btn'+(type==='CIN'?' cin-active':'');
+  d.className='type-switch-btn'+(type==='DIN'?' din-active':'');
+  document.getElementById('search'+node).value='';
+  document.getElementById('search'+node).placeholder=type==='CIN'?'Search company or CIN...':'Search director or DIN...';
+  document.getElementById('sel'+node).className='selected-badge';
+  closeAC(node);updateFindBtn();
+}
+
+function positionAC(node){
+  const input=document.getElementById('search'+node);
+  const list=document.getElementById('ac'+node);
+  const rect=input.getBoundingClientRect();
+  list.style.left=rect.left+'px';
+  list.style.top=rect.bottom+'px';
+  list.style.width=rect.width+'px';
+}
+
+function handleSearch(node,val){
+  const type=ST['type'+node];val=val.trim();
+  const list=document.getElementById('ac'+node);
+  const input=document.getElementById('search'+node);
+  if(!val){closeAC(node);return;}
+  let m=[];
+  if(type==='CIN')m=DB.companies.filter(c=>c.cin.toLowerCase().includes(val.toLowerCase())||c.name.toLowerCase().includes(val.toLowerCase())).slice(0,8);
+  else m=DB.directors.filter(d=>d.din.includes(val)||d.name.toLowerCase().includes(val.toLowerCase())).slice(0,8);
+  if(!m.length){closeAC(node);return;}
+  list.innerHTML=m.map(x=>{
+    if(type==='CIN')return`<div class="ac-item" onclick="selNode('${node}','CIN','${x.cin}')"><div class="ac-id">${x.cin}</div><div class="ac-name">${x.name}</div><div class="ac-meta">${x.industry} · ${x.registered_state}</div></div>`;
+    return`<div class="ac-item" onclick="selNode('${node}','DIN','${x.din}')"><div class="ac-id">DIN: ${x.din}</div><div class="ac-name">${x.name}</div><div class="ac-meta">${x.nationality} · ${x.status}</div></div>`;
+  }).join('');
+  positionAC(node);
+  list.classList.add('open');
+  input.classList.add('ac-open');
+}
+
+function selNode(node,type,id){
+  ST['sel'+node]={type,id};closeAC(node);
+  let name='',meta='';
+  if(type==='CIN'){const c=DB.companies.find(x=>x.cin===id);name=c?c.name:id;meta=c?c.industry:'';}
+  else{const d=DB.directors.find(x=>x.din===id);name=d?d.name:id;}
+  document.getElementById('search'+node).value=name;
+  document.getElementById('sel'+node+'-id').textContent=type+': '+id;
+  document.getElementById('sel'+node+'-name').textContent=name;
+  document.getElementById('sel'+node+'-icon').className='sel-icon '+(type==='CIN'?'cin-icon':'din-icon');
+  document.getElementById('sel'+node+'-icon').textContent=type;
+  document.getElementById('sel'+node).className='selected-badge show '+(type==='CIN'?'cin-sel':'din-sel');
+  updateFindBtn();
+}
+
+function clearSel(node){
+  ST['sel'+node]=null;
+  document.getElementById('search'+node).value='';
+  document.getElementById('sel'+node).className='selected-badge';
+  updateFindBtn();
+}
+function closeAC(node){
+  document.getElementById('ac'+node).classList.remove('open');
+  const inp=document.getElementById('search'+node);
+  if(inp)inp.classList.remove('ac-open');
+}
+function updateFindBtn(){document.getElementById('findBtn').disabled=!(ST.selA&&ST.selB);}
+
+function findConnections(){
+  const A=ST.selA,B=ST.selB;if(!A||!B)return;
+  const src=A.type+':'+A.id,dst=B.type+':'+B.id;
+  const maxD=parseInt(document.getElementById('maxDepth').value);
+  if(src===dst){showToast('Source and target cannot be the same','error');return;}
+  const adj=buildGraph();
+  const shortest=bfs(adj,src,dst,maxD);
+  if(!shortest){renderNotFound(A,B,maxD);renderGraph(adj,null,src,dst);return;}
+  const all=allPaths(adj,src,dst,Math.min(maxD,8));
+  renderFound(adj,shortest,all,A,B);
+  renderGraph(adj,shortest,src,dst,all);
+}
+
+function getName(sel){
+  if(sel.type==='CIN'){const c=DB.companies.find(x=>x.cin===sel.id);return c?c.name:sel.id;}
+  const d=DB.directors.find(x=>x.din===sel.id);return d?d.name:sel.id;
+}
+
+function renderNotFound(A,B,maxD){
+  document.getElementById('results-area').innerHTML=`
+    <div class="result-status-box status-disconnected">
+      <div class="status-row"><div class="status-indicator ind-red"></div><div class="status-text" style="color:var(--red)">No Connection Found</div></div>
+      <div class="status-sub">No path between <strong>${getName(A)}</strong> and <strong>${getName(B)}</strong> within ${maxD} layers.</div>
+    </div>
+    <div class="result-status-box status-waiting" style="margin-top:0">
+      <div style="font-size:11px;color:var(--text2);line-height:1.6">These entities appear to have <strong>no related party connection</strong> in the current dataset. This may indicate arm-length transactions.</div>
+    </div>`;
+}
+
+function renderFound(adj,shortest,all,A,B){
+  const depth=shortest.length-1;
+  const pathHtml=buildPathHtml(adj,shortest,A,B);
+  const alts=all.filter(p=>p.join()!==shortest.join()).slice(0,6);
+  const altHtml=alts.length?`<div class="alt-paths-section">
+    <div class="path-title">ALL PATHS (${all.length} found)</div>
+    ${alts.map((p,i)=>`<div class="alt-path-item" onclick="flashPath(${JSON.stringify(p)})">
+      <div class="alt-path-meta">Path ${i+2} &nbsp;·&nbsp; ${p.length-1} layers</div>
+      <div class="alt-path-chain">${p.map(n=>n.split(':')[1]).join(' → ')}</div>
+    </div>`).join('')}
+  </div>`:'';
+  document.getElementById('results-area').innerHTML=`
+    <div class="result-status-box status-connected">
+      <div class="status-row"><div class="status-indicator ind-green"></div><div class="status-text" style="color:var(--green)">Connection Found!</div></div>
+      <div class="status-sub">${all.length} path(s) discovered between these entities.</div>
+      <div class="depth-chip">⬡ ${depth} layer${depth!==1?'s':''} — shortest path</div>
+    </div>
+    <div class="path-title">SHORTEST PATH</div>
+    <div class="path-chain">${pathHtml}</div>
+    ${altHtml}`;
+}
+
+function buildPathHtml(adj,path,A,B){
+  let html='';
+  for(let i=0;i<path.length;i++){
+    const id=path[i];const[type,raw]=id.split(':');
+    const isEP=i===0||i===path.length-1;
+    html+=`<div class="path-node-row${isEP?' endpoint':''}">
+      <div class="pn-icon ${type==='CIN'?'pni-cin':'pni-din'}">${type}</div>
+      <div class="pn-info">
+        <div class="pn-id">${type}: ${raw}</div>
+        <div class="pn-name">${nLabel(id)}</div>
+        <div class="pn-sub">${nMeta(id)}</div>
+      </div></div>`;
+    if(i<path.length-1){
+      const e=getEdge(adj,path[i],path[i+1]);
+      let ec='pe-cd',lc='var(--green)';
+      if(e?.edgeType==='corporate'){ec='pe-cc';lc='var(--blue)';}
+      if(e?.edgeType==='family'){ec='pe-dd';lc='var(--purple)';}
+      html+=`<div class="path-edge-row"><div class="pe-line" style="background:${lc}"></div><div class="pe-label ${ec}">${e?.label||e?.edgeType||'—'}</div></div>`;
+    }
+  }return html;
+}
+
+function flashPath(path){}
+
+// D3 Graph
+let svgEl,gEl,simulation,zoomB;
+
+function renderGraph(adj,hlPath,src,dst){
+  const pathSet=new Set(hlPath||[]);
+  const showN=new Set(hlPath||[]);
+  (hlPath||[]).forEach(n=>(adj[n]||[]).forEach(({to})=>showN.add(to)));
+
+  const nodes=[...showN].map(id=>{
+    const[type,rawId]=id.split(':');
+    return{id,type,rawId,name:nLabel(id),meta:nMeta(id),inPath:pathSet.has(id),isEP:id===src||id===dst};
+  });
+
+  const edges=[];const edgeSet=new Set();
+  nodes.forEach(n=>(adj[n.id]||[]).forEach(({to,edgeType,label})=>{
+    if(!showN.has(to))return;
+    const key=[n.id,to].sort().join('||');
+    if(!edgeSet.has(key)){edgeSet.add(key);edges.push({source:n.id,target:to,edgeType,label,inPath:pathSet.has(n.id)&&pathSet.has(to)});}
+  }));
+
+  document.getElementById('graph-empty').style.display='none';
+  document.getElementById('graph-svg').style.display='block';
+  document.getElementById('graph-legend').style.display='block';
+
+  const cont=document.getElementById('graph-area');
+  const W=cont.clientWidth,H=cont.clientHeight;
+  svgEl=d3.select('#graph-svg');svgEl.selectAll('*').remove();
+
+  const defs=svgEl.append('defs');
+  const mkM=(id,col,ref)=>defs.append('marker').attr('id',id).attr('markerWidth',8).attr('markerHeight',6).attr('refX',ref||18).attr('refY',3).attr('orient','auto').append('polygon').attr('points','0 0, 8 3, 0 6').attr('fill',col);
+  mkM('m-cd','#10B981');mkM('m-cc','#3B82F6');mkM('m-dd','#8B5CF6');mkM('m-path','#F59E0B');
+
+  gEl=svgEl.append('g');
+  zoomB=d3.zoom().scaleExtent([0.2,4]).on('zoom',e=>gEl.attr('transform',e.transform));
+  svgEl.call(zoomB);
+
+  const link=gEl.append('g').selectAll('line').data(edges).enter().append('line')
+    .attr('stroke',d=>{if(d.inPath)return'#F59E0B';if(d.edgeType==='corporate')return'#3B82F6';if(d.edgeType==='family')return'#8B5CF6';return'#10B981';})
+    .attr('stroke-width',d=>d.inPath?3:1.5)
+    .attr('stroke-opacity',d=>d.inPath?1:0.3)
+    .attr('marker-end',d=>`url(#${d.inPath?'m-path':d.edgeType==='corporate'?'m-cc':d.edgeType==='family'?'m-dd':'m-cd'})`);
+
+  const lLbl=gEl.append('g').selectAll('text').data(edges.filter(e=>e.inPath)).enter().append('text')
+    .attr('text-anchor','middle').attr('dy',-5).attr('fill','#F59E0B').attr('font-size','9px')
+    .attr('font-family',"'IBM Plex Mono',monospace").attr('opacity',0.9).text(d=>d.label||d.edgeType);
+
+  const node=gEl.append('g').selectAll('g').data(nodes).enter().append('g').attr('cursor','pointer')
+    .call(d3.drag()
+      .on('start',(e,d)=>{if(!e.active)simulation.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;})
+      .on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y;})
+      .on('end',(e,d)=>{if(!e.active)simulation.alphaTarget(0);d.fx=null;d.fy=null;}));
+
+  node.append('circle')
+    .attr('r',d=>d.isEP?18:d.inPath?14:9)
+    .attr('fill',d=>{if(d.isEP)return'rgba(245,158,11,0.18)';if(d.type==='CIN')return'rgba(59,130,246,0.13)';return'rgba(236,72,153,0.13)';})
+    .attr('stroke',d=>{if(d.isEP)return'#F59E0B';if(d.inPath&&d.type==='CIN')return'#3B82F6';if(d.inPath&&d.type==='DIN')return'#EC4899';return d.type==='CIN'?'rgba(59,130,246,0.35)':'rgba(236,72,153,0.35)';})
+    .attr('stroke-width',d=>d.isEP?2.5:d.inPath?2:1.5);
+
+  node.append('text').attr('text-anchor','middle').attr('dy','0.35em')
+    .attr('fill',d=>d.isEP?'#F59E0B':d.type==='CIN'?'#3B82F6':'#EC4899')
+    .attr('font-size',d=>d.inPath?'8px':'7px').attr('font-family',"'IBM Plex Mono',monospace").attr('font-weight','600')
+    .text(d=>d.type);
+
+  node.append('text').attr('text-anchor','middle').attr('dy',d=>d.isEP?28:d.inPath?22:17)
+    .attr('fill',d=>d.inPath?'#E2E8F0':'#64748B').attr('font-size',d=>d.inPath?'10px':'9px')
+    .attr('font-family',"'Outfit',sans-serif").attr('font-weight',d=>d.inPath?'700':'400')
+    .text(d=>d.name.length>16?d.name.substring(0,14)+'…':d.name);
+
+  const tooltip=document.getElementById('graph-tooltip');
+  node.on('mouseover',(e,d)=>{
+    tooltip.innerHTML=`<div class="tooltip-id">${d.type}: ${d.rawId}</div><div class="tooltip-name">${d.name}</div><div class="tooltip-meta">${d.meta}</div>`;
+    tooltip.classList.add('visible');
+  }).on('mousemove',e=>{
+    const r=cont.getBoundingClientRect();
+    tooltip.style.left=(e.clientX-r.left+12)+'px';
+    tooltip.style.top=(e.clientY-r.top-10)+'px';
+  }).on('mouseout',()=>tooltip.classList.remove('visible'));
+
+  simulation=d3.forceSimulation(nodes)
+    .force('link',d3.forceLink(edges).id(d=>d.id).distance(d=>d.inPath?110:80).strength(0.6))
+    .force('charge',d3.forceManyBody().strength(-280))
+    .force('center',d3.forceCenter(W/2,H/2))
+    .force('collision',d3.forceCollide(32))
+    .on('tick',()=>{
+      link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+      lLbl.attr('x',d=>(d.source.x+d.target.x)/2).attr('y',d=>(d.source.y+d.target.y)/2);
+      node.attr('transform',d=>`translate(${d.x},${d.y})`);
+    });
+}
+
+function zoomGraph(f){if(zoomB&&svgEl)svgEl.transition().duration(280).call(zoomB.scaleBy,f);}
+function resetZoom(){if(zoomB&&svgEl)svgEl.transition().duration(380).call(zoomB.transform,d3.zoomIdentity);}
+
+// Data Management
+const TC={
+  companies:{title:'Companies',desc:'table: companies — CIN master data',cols:['cin','name','industry','registered_state','status'],headers:['CIN','Company Name','Industry','State','Status']},
+  directors:{title:'Directors',desc:'table: directors — DIN master data',cols:['din','name','pan','dob','status'],headers:['DIN','Director Name','PAN','Date of Birth','Status']},
+  company_directors:{title:'Company ↔ Director Links',desc:'table: company_directors — bridge table',cols:['id','cin','din','designation','date_of_appointment','is_active'],headers:['#','CIN','DIN','Designation','Appointed','Active']},
+  director_relations:{title:'Director Family Relations',desc:'table: director_relations — family graph edges',cols:['id','din1','din2','relation'],headers:['#','DIN 1','DIN 2','Relation']},
+  company_relations:{title:'Corporate Relations',desc:'table: company_relations — inter-company links',cols:['id','cin1','cin2','relation_type','ownership_pct'],headers:['#','Company 1','Company 2','Type','Ownership %']},
+};
+
+function showDataView(table,btn){
+  ST.curView=table;
+  document.querySelectorAll('.data-sidebar-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const cfg=TC[table];
+  document.getElementById('dt-title').textContent=cfg.title;
+  document.getElementById('dt-desc').textContent=cfg.desc;
+  renderTable(table);closeForm();
+}
+
+// Table state
+const TBL_STATE={};
+function getTblState(table){
+  if(!TBL_STATE[table])TBL_STATE[table]={page:1,perPage:10,search:'',sortCol:null,sortDir:'asc'};
+  return TBL_STATE[table];
+}
+
+function renderTable(table){
+  const cfg=TC[table];const rows=DB[table];const panel=document.getElementById('table-panel');
+  const ts=getTblState(table);
+
+  // Filter
+  let filtered=rows.filter(row=>{
+    if(!ts.search)return true;
+    const q=ts.search.toLowerCase();
+    return Object.values(row).some(v=>v!==null&&v!==undefined&&String(v).toLowerCase().includes(q));
+  });
+
+  // Sort
+  if(ts.sortCol){
+    filtered=[...filtered].sort((a,b)=>{
+      let va=a[ts.sortCol],vb=b[ts.sortCol];
+      if(va===null||va===undefined)va='';if(vb===null||vb===undefined)vb='';
+      va=String(va).toLowerCase();vb=String(vb).toLowerCase();
+      return ts.sortDir==='asc'?va.localeCompare(vb):vb.localeCompare(va);
+    });
+  }
+
+  const total=filtered.length;
+  const pages=Math.max(1,Math.ceil(total/ts.perPage));
+  if(ts.page>pages)ts.page=pages;
+  const start=(ts.page-1)*ts.perPage;
+  const pageRows=filtered.slice(start,start+ts.perPage);
+
+  // Controls HTML
+  const controlsHtml=`<div class="table-controls">
+    <input class="tbl-search" placeholder="Search records..." value="${ts.search}" oninput="tblSearch('${table}',this.value)">
+    <select class="tbl-per-page" onchange="tblPerPage('${table}',this.value)">
+      ${[10,25,50,100].map(n=>`<option value="${n}"${ts.perPage==n?' selected':''}>${n} / page</option>`).join('')}
+    </select>
+    <span class="tbl-page-info">${total===0?'0':'${start+1}–${Math.min(start+ts.perPage,total)}'.replace('${start+1}',start+1).replace('${Math.min(start+ts.perPage,total)}',Math.min(start+ts.perPage,total))} of ${total}</span>
+    <div class="tbl-pager">
+      <button class="pg-btn" onclick="tblPage('${table}',1)" ${ts.page===1?'disabled':''}>«</button>
+      <button class="pg-btn" onclick="tblPage('${table}',${ts.page-1})" ${ts.page===1?'disabled':''}>‹</button>
+      ${Array.from({length:Math.min(5,pages)},(_, i)=>{
+        let p=ts.page<=3?i+1:ts.page-2+i;if(p>pages)return'';
+        return`<button class="pg-btn${p===ts.page?' active':''}" onclick="tblPage('${table}',${p})">${p}</button>`;
+      }).join('')}
+      <button class="pg-btn" onclick="tblPage('${table}',${ts.page+1})" ${ts.page>=pages?'disabled':''}>›</button>
+      <button class="pg-btn" onclick="tblPage('${table}',${pages})" ${ts.page>=pages?'disabled':''}>»</button>
+    </div>
+  </div>`;
+
+  if(!rows||!rows.length){
+    panel.innerHTML=controlsHtml+'<div class="dt-wrap"><div class="empty-table">No records. Click "Add Record" to add data.</div></div>';
+    return;
+  }
+
+  // Table headers with sort
+  const hdr=cfg.headers.map((h,i)=>{
+    const col=cfg.cols[i];
+    const sc=ts.sortCol===col;
+    return`<th class="${sc?'sort-'+ts.sortDir:''}" onclick="tblSort('${table}','${col}')">${h}</th>`;
+  }).join('')+'<th></th>';
+
+  const bdy=pageRows.map((row)=>{
+    const cells=cfg.cols.map(col=>{
+      const val=row[col];let d=val===null||val===undefined?'—':val;
+      if(col==='cin'||col==='cin1'||col==='cin2')d=`<span class="chip chip-cin">${val}</span>`;
+      else if(col==='din'||col==='din1'||col==='din2')d=`<span class="chip chip-din">${val}</span>`;
+      else if(col==='name')d=`<span class="dt-name">${val}</span>`;
+      else if(col==='status'){const cl=val==='Active'?'chip-green':'chip-amber';d=`<span class="chip ${cl}">${val}</span>`;}
+      else if(col==='is_active')d=val?'<span class="chip chip-green">Yes</span>':'<span class="chip chip-amber">No</span>';
+      else if(col==='relation'||col==='relation_type')d=`<span class="chip chip-purple">${val}</span>`;
+      else if(col==='designation')d=`<span class="chip chip-blue">${val}</span>`;
+      else if(col==='id')d=`<span style="color:var(--text3);font-size:10px">#${val}</span>`;
+      else if(col==='ownership_pct')d=val?val+'%':'—';
+      return`<td>${d}</td>`;
+    }).join('');
+    const origIdx=DB[table].indexOf(row);
+    return`<tr>${cells}<td><button class="del-btn" onclick="delRec('${table}',${origIdx})">✕</button></td></tr>`;
+  }).join('');
+
+  panel.innerHTML=controlsHtml+`<div class="dt-wrap"><table class="dt"><thead><tr>${hdr}</tr></thead><tbody>${bdy.length?bdy:'<tr><td colspan="${cfg.cols.length+1}" class="empty-table">No matching records found.</td></tr>'}</tbody></table></div>`;
+}
+
+function tblSearch(table,val){const ts=getTblState(table);ts.search=val;ts.page=1;renderTable(table);}
+function tblPage(table,p){const ts=getTblState(table);ts.page=p;renderTable(table);}
+function tblPerPage(table,n){const ts=getTblState(table);ts.perPage=parseInt(n);ts.page=1;renderTable(table);}
+function tblSort(table,col){
+  const ts=getTblState(table);
+  if(ts.sortCol===col)ts.sortDir=ts.sortDir==='asc'?'desc':'asc';
+  else{ts.sortCol=col;ts.sortDir='asc';}
+  renderTable(table);
+}
+
+function delRec(table,idx){DB[table].splice(idx,1);renderTable(table);updateStats();showToast('Record deleted','info');}
+
+function openForm(){
+  document.getElementById('form-panel').classList.add('open');
+  document.getElementById('form-panel').innerHTML=buildForm(ST.curView);
+}
+function closeForm(){document.getElementById('form-panel').classList.remove('open');}
+
+function buildForm(table){
+  const coOpts=DB.companies.map(c=>`<option value="${c.cin}">${c.cin} — ${c.name}</option>`).join('');
+  const diOpts=DB.directors.map(d=>`<option value="${d.din}">${d.din} — ${d.name}</option>`).join('');
+  const forms={
+    companies:`<div class="form-title">Add Company</div><div class="form-desc">Register a new company (CIN node) in the network.</div>
+      <div class="form-field"><label class="field-label">CIN *</label><input class="field-input" id="f-cin" placeholder="L17110MH1973PLC019786"></div>
+      <div class="form-field"><label class="field-label">Company Name *</label><input class="field-input" id="f-name" placeholder="Acme Pvt Ltd"></div>
+      <div class="form-field"><label class="field-label">Industry</label><input class="field-input" id="f-industry" placeholder="Information Technology"></div>
+      <div class="form-field"><label class="field-label">State</label><input class="field-input" id="f-state" placeholder="Maharashtra"></div>
+      <div class="form-field"><label class="field-label">Incorporation Date</label><input class="field-input" id="f-date" type="date"></div>
+      <div class="form-field"><label class="field-label">Status</label><select class="field-select" id="f-status"><option>Active</option><option>Struck Off</option><option>Amalgamated</option></select></div>
+      <button class="form-submit-btn" onclick="submitF('companies')">Add Company</button>`,
+    directors:`<div class="form-title">Add Director</div><div class="form-desc">Register a new director (DIN node) in the network.</div>
+      <div class="form-field"><label class="field-label">DIN *</label><input class="field-input" id="f-din" placeholder="00000001"></div>
+      <div class="form-field"><label class="field-label">Full Name *</label><input class="field-input" id="f-name" placeholder="Full Legal Name"></div>
+      <div class="form-field"><label class="field-label">PAN</label><input class="field-input" id="f-pan" placeholder="AAAAA0000A"></div>
+      <div class="form-field"><label class="field-label">Date of Birth</label><input class="field-input" id="f-dob" type="date"></div>
+      <div class="form-field"><label class="field-label">Nationality</label><input class="field-input" id="f-nat" value="Indian"></div>
+      <div class="form-field"><label class="field-label">Status</label><select class="field-select" id="f-status"><option>Active</option><option>Disqualified</option><option>Deceased</option></select></div>
+      <button class="form-submit-btn" onclick="submitF('directors')">Add Director</button>`,
+    company_directors:`<div class="form-title">Link Company ↔ Director</div><div class="form-desc">Create a directorship edge between a company and a director.</div>
+      <div class="form-field"><label class="field-label">Company (CIN) *</label><select class="field-select" id="f-cin"><option value="">— Select —</option>${coOpts}</select></div>
+      <div class="form-field"><label class="field-label">Director (DIN) *</label><select class="field-select" id="f-din"><option value="">— Select —</option>${diOpts}</select></div>
+      <div class="form-field"><label class="field-label">Designation *</label><select class="field-select" id="f-desig"><option>Director</option><option>Managing Director</option><option>Chairman</option><option>CFO</option><option>CEO</option><option>Company Secretary</option><option>Independent Director</option><option>Nominee Director</option></select></div>
+      <div class="form-field"><label class="field-label">Date of Appointment</label><input class="field-input" id="f-apt" type="date"></div>
+      <div class="form-field"><label class="field-label">Currently Active?</label><select class="field-select" id="f-active"><option value="1">Yes</option><option value="0">No</option></select></div>
+      <button class="form-submit-btn" onclick="submitF('company_directors')">Add Link</button>`,
+    director_relations:`<div class="form-title">Add Family Relation</div><div class="form-desc">Create a family/personal relationship edge between two directors.</div>
+      <div class="form-field"><label class="field-label">Director 1 (DIN) *</label><select class="field-select" id="f-din1"><option value="">— Select —</option>${diOpts}</select></div>
+      <div class="form-field"><label class="field-label">Director 2 (DIN) *</label><select class="field-select" id="f-din2"><option value="">— Select —</option>${diOpts}</select></div>
+      <div class="form-field"><label class="field-label">Relation Type *</label><select class="field-select" id="f-rel"><option>Spouse</option><option>Child</option><option>Parent</option><option>Sibling</option><option>In-law</option><option>Colleague</option></select></div>
+      <button class="form-submit-btn" onclick="submitF('director_relations')">Add Relation</button>`,
+    company_relations:`<div class="form-title">Add Corporate Relation</div><div class="form-desc">Create an inter-company relationship edge.</div>
+      <div class="form-field"><label class="field-label">Company 1 (CIN) *</label><select class="field-select" id="f-cin1"><option value="">— Select —</option>${coOpts}</select></div>
+      <div class="form-field"><label class="field-label">Company 2 (CIN) *</label><select class="field-select" id="f-cin2"><option value="">— Select —</option>${coOpts}</select></div>
+      <div class="form-field"><label class="field-label">Relation Type *</label><select class="field-select" id="f-reltype"><option>Subsidiary</option><option>Holding</option><option>Associate</option><option>Group</option><option>Joint Venture</option></select></div>
+      <div class="form-field"><label class="field-label">Effective Date</label><input class="field-input" id="f-effdate" type="date"></div>
+      <div class="form-field"><label class="field-label">Ownership %</label><input class="field-input" id="f-pct" type="number" min="0" max="100" placeholder="e.g. 51.5"></div>
+      <button class="form-submit-btn" onclick="submitF('company_relations')">Add Relation</button>`,
+  };
+  return`<button class="form-close" onclick="closeForm()">×</button><div class="form-divider" style="margin-top:32px"></div>${forms[table]}`;
+}
+
+function submitF(table){
+  const req=id=>{const el=document.getElementById(id);if(!el)return'';const v=el.value.trim();if(!v){el.style.borderColor='var(--red)';setTimeout(()=>el.style.borderColor='',2000);}return v;};
+  const opt=id=>{const el=document.getElementById(id);return el?el.value.trim():'';}
+  const optN=id=>{const el=document.getElementById(id);return el&&el.value?parseFloat(el.value):null;}
+  if(table==='companies'){
+    const cin=req('f-cin'),name=req('f-name');if(!cin||!name)return;
+    if(DB.companies.find(c=>c.cin===cin)){showToast('CIN already exists','error');return;}
+    DB.companies.push({cin,name,industry:opt('f-industry'),registered_state:opt('f-state'),incorporation_date:opt('f-date'),status:opt('f-status')||'Active'});
+  }else if(table==='directors'){
+    const din=req('f-din'),name=req('f-name');if(!din||!name)return;
+    if(DB.directors.find(d=>d.din===din)){showToast('DIN already exists','error');return;}
+    DB.directors.push({din,name,pan:opt('f-pan'),dob:opt('f-dob'),nationality:opt('f-nat')||'Indian',status:opt('f-status')||'Active'});
+  }else if(table==='company_directors'){
+    const cin=req('f-cin'),din=req('f-din');if(!cin||!din)return;
+    DB.company_directors.push({id:DB._nid.cd++,cin,din,designation:opt('f-desig')||'Director',date_of_appointment:opt('f-apt'),date_of_cessation:null,is_active:opt('f-active')!=='0'});
+  }else if(table==='director_relations'){
+    const din1=req('f-din1'),din2=req('f-din2');if(!din1||!din2)return;
+    if(din1===din2){showToast('Cannot relate a director to themselves','error');return;}
+    DB.director_relations.push({id:DB._nid.dr++,din1,din2,relation:opt('f-rel')||'Colleague'});
+  }else if(table==='company_relations'){
+    const cin1=req('f-cin1'),cin2=req('f-cin2');if(!cin1||!cin2)return;
+    if(cin1===cin2){showToast('Cannot relate a company to itself','error');return;}
+    DB.company_relations.push({id:DB._nid.cr++,cin1,cin2,relation_type:opt('f-reltype')||'Associate',effective_date:opt('f-effdate'),ownership_pct:optN('f-pct')});
+  }
+  renderTable(table);updateStats();closeForm();showToast('Record added successfully','success');
+}
+
+function switchTab(tab,btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  btn.classList.add('active');
+  if(tab==='data')renderTable(ST.curView);
+}
+
+function updateStats(){
+  const lk=DB.company_directors.length+DB.director_relations.length+DB.company_relations.length;
+  document.getElementById('hstat-co').textContent=DB.companies.length;
+  document.getElementById('hstat-di').textContent=DB.directors.length;
+  document.getElementById('hstat-lk').textContent=lk;
+}
+
+function showToast(msg,type='info'){
+  const c=document.getElementById('toast-container');
+  const t=document.createElement('div');
+  const ic={success:'✓',error:'✕',info:'●'};
+  t.className=`toast toast-${type}`;t.innerHTML=`<span>${ic[type]}</span>${msg}`;
+  c.appendChild(t);setTimeout(()=>t.remove(),3000);
+}
+
+// Excel Import
+let importParsedData=null;
+
+function openImportModal(){
+  document.getElementById('import-modal').classList.add('open');
+  document.getElementById('import-table-select').value=ST.curView;
+  resetImportModal();
+}
+function closeImportModal(){
+  document.getElementById('import-modal').classList.remove('open');
+  resetImportModal();
+}
+function resetImportModal(){
+  importParsedData=null;
+  document.getElementById('import-preview').style.display='none';
+  document.getElementById('import-preview').textContent='';
+  document.getElementById('import-confirm-btn').disabled=true;
+  document.getElementById('import-file-input').value='';
+  document.getElementById('import-drop-zone').classList.remove('drag-over');
+}
+
+function parseCSV(text){
+  const lines=text.trim().split(/\r?\n/);
+  if(lines.length<2)return{headers:[],rows:[]};
+  const headers=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+  const rows=lines.slice(1).map(line=>{
+    const vals=[];let cur='',inQ=false;
+    for(let i=0;i<line.length;i++){
+      if(line[i]==='"'){inQ=!inQ;}else if(line[i]===','&&!inQ){vals.push(cur.trim());cur='';}else cur+=line[i];
+    }vals.push(cur.trim());
+    return Object.fromEntries(headers.map((h,i)=>[h,vals[i]||'']));
+  });
+  return{headers,rows};
+}
+
+function handleImportFile(file){
+  if(!file)return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  const preview=document.getElementById('import-preview');
+  const confirm=document.getElementById('import-confirm-btn');
+
+  if(ext==='csv'||ext==='txt'){
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const{headers,rows}=parseCSV(e.target.result);
+      importParsedData={headers,rows};
+      preview.textContent=`✓ Parsed ${rows.length} rows\nColumns: ${headers.join(', ')}\n\nFirst row: ${JSON.stringify(rows[0]||{})}`;
+      preview.style.display='block';
+      confirm.disabled=rows.length===0;
+    };
+    reader.readAsText(file);
+  } else if(ext==='xlsx'||ext==='xls'){
+    // Use SheetJS via CDN
+    if(typeof XLSX==='undefined'){
+      showToast('Loading Excel parser...','info');
+      const s=document.createElement('script');
+      s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload=()=>readXLSX(file);
+      document.head.appendChild(s);
+    } else readXLSX(file);
+  } else {
+    showToast('Please use .xlsx, .xls, or .csv files','error');
+  }
+}
+
+function readXLSX(file){
+  const preview=document.getElementById('import-preview');
+  const confirm=document.getElementById('import-confirm-btn');
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{defval:''});
+      const headers=rows.length?Object.keys(rows[0]):[];
+      importParsedData={headers,rows};
+      preview.textContent=`✓ Parsed ${rows.length} rows from "${wb.SheetNames[0]}"\nColumns: ${headers.join(', ')}\n\nFirst row: ${JSON.stringify(rows[0]||{})}`;
+      preview.style.display='block';
+      confirm.disabled=rows.length===0;
+    }catch(err){showToast('Failed to parse Excel file: '+err.message,'error');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function confirmImport(){
+  if(!importParsedData||!importParsedData.rows.length)return;
+  const table=document.getElementById('import-table-select').value;
+  const rows=importParsedData.rows;
+  let added=0,skipped=0;
+
+  rows.forEach(row=>{
+    try{
+      if(table==='companies'){
+        const cin=(row.cin||row.CIN||'').trim();if(!cin||!row.name)return skipped++;
+        if(DB.companies.find(c=>c.cin===cin))return skipped++;
+        DB.companies.push({cin,name:row.name||'',industry:row.industry||'',registered_state:row.registered_state||'',incorporation_date:row.incorporation_date||'',status:row.status||'Active'});added++;
+      } else if(table==='directors'){
+        const din=(row.din||row.DIN||'').trim();if(!din||!row.name)return skipped++;
+        if(DB.directors.find(d=>d.din===din))return skipped++;
+        DB.directors.push({din,name:row.name||'',pan:row.pan||'',dob:row.dob||'',nationality:row.nationality||'Indian',status:row.status||'Active'});added++;
+      } else if(table==='company_directors'){
+        const cin=(row.cin||row.CIN||'').trim(),din=(row.din||row.DIN||'').trim();if(!cin||!din)return skipped++;
+        DB.company_directors.push({id:DB._nid.cd++,cin,din,designation:row.designation||'Director',date_of_appointment:row.date_of_appointment||'',date_of_cessation:null,is_active:row.is_active!=='0'&&row.is_active!=='false'});added++;
+      } else if(table==='director_relations'){
+        const din1=(row.din1||'').trim(),din2=(row.din2||'').trim();if(!din1||!din2||din1===din2)return skipped++;
+        DB.director_relations.push({id:DB._nid.dr++,din1,din2,relation:row.relation||'Colleague'});added++;
+      } else if(table==='company_relations'){
+        const cin1=(row.cin1||'').trim(),cin2=(row.cin2||'').trim();if(!cin1||!cin2||cin1===cin2)return skipped++;
+        DB.company_relations.push({id:DB._nid.cr++,cin1,cin2,relation_type:row.relation_type||'Associate',effective_date:row.effective_date||'',ownership_pct:row.ownership_pct?parseFloat(row.ownership_pct):null});added++;
+      }
+    }catch(e){skipped++;}
+  });
+
+  closeImportModal();
+  renderTable(ST.curView);updateStats();
+  showToast(`Imported ${added} records, skipped ${skipped}`,'success');
+}
+
+// Drag-drop for import
+document.addEventListener('DOMContentLoaded',()=>{
+  const dz=document.getElementById('import-drop-zone');
+  const fi=document.getElementById('import-file-input');
+  if(dz){
+    dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+    dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+    dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)handleImportFile(f);});
+    fi.addEventListener('change',e=>{if(e.target.files[0])handleImportFile(e.target.files[0]);});
+  }
+});
+
+// Input listeners
+document.addEventListener('DOMContentLoaded',()=>{
+  updateStats();renderTable('companies');
+  document.getElementById('searchA').addEventListener('input',e=>handleSearch('A',e.target.value));
+  document.getElementById('searchB').addEventListener('input',e=>handleSearch('B',e.target.value));
+  document.getElementById('searchA').addEventListener('blur',()=>setTimeout(()=>closeAC('A'),200));
+  document.getElementById('searchB').addEventListener('blur',()=>setTimeout(()=>closeAC('B'),200));
+  // Reposition dropdowns on scroll or resize
+  window.addEventListener('resize',()=>{ if(document.getElementById('acA').classList.contains('open'))positionAC('A'); if(document.getElementById('acB').classList.contains('open'))positionAC('B'); });
+  document.querySelector('.left-panel')?.addEventListener('scroll',()=>{ if(document.getElementById('acA').classList.contains('open'))positionAC('A'); if(document.getElementById('acB').classList.contains('open'))positionAC('B'); });
+});
+</script>
+</body>
+</html>
